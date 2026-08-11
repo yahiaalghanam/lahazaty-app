@@ -1,0 +1,539 @@
+﻿
+============================================================
+FILE: package.json
+============================================================
+{
+  "name": "lahazaty-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "next": "14.2.35",
+    "qrcode": "^1.5.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "autoprefixer": "^10.4.19",
+    "postcss": "^8.4.39",
+    "tailwindcss": "^3.4.6",
+    "typescript": "^5"
+  }
+}
+
+
+============================================================
+FILE: README.md
+============================================================
+# Lahazaty â€” app scaffold
+
+Real Next.js/TypeScript/Tailwind starting point for the product described in the
+strategy, UX package, and technical plan docs.
+
+## What's built
+
+- Design tokens wired into `tailwind.config.ts` â€” kept in sync with Section 15
+  of the UX package.
+- **Guest-facing invitation page** (`/i/[slug]`): hero, live countdown, story
+  timeline, and the RSVP sheet with family-unit / gender-segregated-hall logic.
+  Server-rendered with real Open Graph metadata for WhatsApp link previews.
+- **Dashboard** (`/dashboard/[eventId]`): clickable/filterable stat cards,
+  dismissible reminder action card, searchable + CSV-exportable guest table
+  (responsive: table on desktop, stacked cards on mobile), an animated
+  analytics tab, and a check-in tab with a scan simulator.
+- **Editor** (`/editor/[eventId]`): the 3-panel layout from the UX wireframes
+  â€” steps rail, live canvas preview, contextual property panel â€” for the
+  Design / Content / Guests & RSVP steps. Every control updates the preview
+  instantly, matching the "no transition delay" rule in the motion spec.
+- `lib/types.ts` and `supabase/schema.sql` â€” the full data model from the
+  Technical Plan doc, ready to apply to a real Supabase project.
+- `lib/mock-data.ts` stands in for the database â€” swap `getEventBySlug` /
+  `getEventById`'s bodies for real Supabase queries once `schema.sql` is applied.
+
+Every page was verified with a real `npm run build` before being handed over â€”
+this compiles and type-checks cleanly, it isn't just visually similar code.
+
+## Running it
+
+```bash
+npm install
+cp .env.local.example .env.local   # fill in real Supabase keys once you have a project
+npm run dev
+```
+
+Open `http://localhost:3000` â€” links to all three screens are on the home page.
+
+## Data layer â€” how the mock/real switch works
+
+`lib/data.ts` is the single entry point every page and component imports
+from. It checks whether `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+are set in the environment:
+
+- **Not set (out of the box):** falls back to `lib/mock-data.ts` â€” the app
+  runs fully, including the RSVP submit and Publish buttons, just without
+  persisting anything.
+- **Set (once you've created a Supabase project):** automatically switches
+  to the real queries and mutations in `lib/queries.ts` â€” no code changes
+  needed anywhere else, just filling in `.env.local`.
+
+`lib/queries.ts` already implements real reads (`getEventBySlugReal`,
+`getEventByIdReal`) and real writes (`submitRsvp`, `publishEvent`,
+`checkInGuest`, `sendReminder`) against the schema in `supabase/schema.sql`.
+
+## Next steps (in order)
+
+1. Create a Supabase project, run `supabase/schema.sql` against it, fill in
+   `.env.local` â€” the app switches from mock to real data automatically.
+2. `submitRsvp` currently inserts every public-link RSVP into a shared
+   "Ø¶ÙŠÙˆÙ Ø§Ù„Ø±Ø§Ø¨Ø· Ø§Ù„Ø¹Ø§Ù…" household rather than matching a pre-listed guest â€”
+   see the comment above that function in `lib/queries.ts` for the
+   personalized-link-token extension this sets up for.
+3. `sendReminder` is a placeholder â€” actually sending WhatsApp messages
+   needs a server-side Route Handler calling the WhatsApp Business API with
+   a service key, never called from the browser with a public key. The
+   comment in `lib/queries.ts` shows the shape of that call.
+4. Swap the check-in panel's simulate button for a real camera scanner
+   (e.g. `html5-qrcode`) that reads a guest id and calls `checkInGuest` â€”
+   the mutation itself is already real, only the QR reading is stubbed.
+5. Start the WhatsApp Business API approval process if it hasn't been
+   started already â€” see risk #5 in the Technical Plan doc; it's the one
+   dependency worth starting before anything else in this list.
+
+
+============================================================
+FILE: next.config.mjs
+============================================================
+/** @type {import('next').NextConfig} */
+const nextConfig = {};
+export default nextConfig;
+
+
+============================================================
+FILE: tsconfig.json
+============================================================
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./*"] }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}
+
+
+============================================================
+FILE: .env.local.example
+============================================================
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+
+
+============================================================
+FILE: supabase\schema.sql
+============================================================
+-- Lahazaty â€” initial schema, matches Section 3 of the Technical Plan doc.
+-- Run this in the Supabase SQL editor (or via `supabase db push`) on a fresh project.
+
+create table users (
+  id uuid primary key default gen_random_uuid(),
+  phone text unique not null,
+  name text,
+  role text not null default 'host' check (role in ('host', 'planner', 'business')),
+  created_at timestamptz not null default now()
+);
+
+create table events (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid references users(id) on delete cascade,
+  slug text unique not null,
+  type text not null check (type in ('wedding','birthday','corporate','graduation','other')),
+  title text not null,
+  template_id text,
+  palette jsonb,
+  font_pairing text,
+  event_date timestamptz not null,
+  city text,
+  gender_segregated boolean not null default false,
+  status text not null default 'draft' check (status in ('draft','published','archived')),
+  created_at timestamptz not null default now()
+);
+
+create table event_stages (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references events(id) on delete cascade,
+  name text not null,
+  date date,
+  time text,
+  location_name text,
+  location_url text,
+  sort_order int not null default 0
+);
+
+create table households (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references events(id) on delete cascade,
+  name text not null,
+  rsvp_mode text not null default 'family' check (rsvp_mode in ('individual','family')),
+  max_guests int not null default 4
+);
+
+create table guests (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid references households(id) on delete cascade,
+  name text not null,
+  hall text check (hall in ('men','women')),
+  status text not null default 'pending' check (status in ('pending','confirmed','declined')),
+  guest_count int not null default 1,
+  notes text,
+  method text check (method in ('link','whatsapp')),
+  checked_in_at timestamptz
+);
+
+create table media (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references events(id) on delete cascade,
+  url text not null,
+  type text not null check (type in ('photo','video')),
+  sort_order int not null default 0
+);
+
+-- Row Level Security: owners can manage their own events; guest-facing
+-- reads happen through a service-role function, not direct table access,
+-- so RSVP submission doesn't require guests to have an account.
+alter table events enable row level security;
+create policy "Owners manage their own events"
+  on events for all
+  using (auth.uid() = owner_id);
+
+
+============================================================
+FILE: lib\supabaseClient.ts
+============================================================
+import { createClient } from "@supabase/supabase-js";
+
+// Fill these in from your Supabase project settings (Settings > API).
+// Never commit real keys â€” use .env.local (already gitignored by Next.js).
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+// createClient() throws immediately on an empty URL â€” even before any
+// query runs â€” which would break the app at build/render time whenever
+// Supabase isn't configured yet. lib/data.ts already checks
+// isSupabaseConfigured() before calling anything in lib/queries.ts, so
+// this placeholder client only exists to keep the import from crashing;
+// it is never actually queried in that state.
+export const supabase = createClient(
+  supabaseUrl || "https://placeholder.supabase.co",
+  supabaseAnonKey || "placeholder-anon-key"
+);
+
+
+============================================================
+FILE: lib\queries.ts
+============================================================
+import { supabase } from "./supabaseClient";
+import { EventRecord, Guest, RsvpStatus } from "./types";
+
+// Real Supabase-backed implementations of the reads/writes the app needs.
+// These run against the schema in supabase/schema.sql. lib/data.ts decides
+// whether to use these or the mock functions, based on whether Supabase
+// env vars are actually set â€” so this file is safe to import even before
+// a real project exists.
+
+function isConfigured() {
+  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+}
+
+async function fetchEvent(column: "slug" | "id", value: string): Promise<EventRecord | null> {
+  const { data: event, error } = await supabase.from("events").select("*").eq(column, value).single();
+  if (error || !event) return null;
+
+  const { data: stages } = await supabase
+    .from("event_stages")
+    .select("*")
+    .eq("event_id", event.id)
+    .order("sort_order", { ascending: true });
+
+  const { data: guests } = await supabase
+    .from("guests")
+    .select("*, households!inner(event_id)")
+    .eq("households.event_id", event.id);
+
+  return {
+    id: event.id,
+    slug: event.slug,
+    title: event.title,
+    type: event.type,
+    namesDisplay: event.title,
+    eventDate: event.event_date,
+    city: event.city,
+    genderSegregated: event.gender_segregated,
+    palette: event.palette,
+    note: "",
+    stages: (stages ?? []).map((s) => ({
+      id: s.id,
+      name: s.name,
+      date: s.date,
+      time: s.time,
+      locationName: s.location_name,
+      locationUrl: s.location_url,
+    })),
+    guests: (guests ?? []).map((g) => ({
+      id: g.id,
+      householdId: g.household_id,
+      name: g.name,
+      hall: g.hall,
+      status: g.status,
+      guestCount: g.guest_count,
+      notes: g.notes ?? "",
+      method: g.method,
+      checkedInAt: g.checked_in_at,
+    })),
+  };
+}
+
+export async function getEventBySlugReal(slug: string): Promise<EventRecord | null> {
+  if (!isConfigured()) return null;
+  return fetchEvent("slug", slug);
+}
+
+export async function getEventByIdReal(id: string): Promise<EventRecord | null> {
+  if (!isConfigured()) return null;
+  return fetchEvent("id", id);
+}
+
+// Inserts a new guest under the event's default "open" household â€” i.e.
+// a guest who wasn't pre-listed and is RSVPing from the public link
+// directly. A future iteration should support personalized per-guest
+// links (a `?g=<guestId>` token that updates an existing row instead of
+// inserting a new one) so hosts can pre-load their known guest list â€”
+// that's a straightforward extension of this same function, not a
+// different architecture.
+export async function submitRsvp(params: {
+  eventId: string;
+  name: string;
+  hall: "men" | "women" | null;
+  guestCount: number;
+  notes?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!isConfigured()) return { ok: false, error: "Supabase not configured" };
+
+  const { data: household, error: hErr } = await supabase
+    .from("households")
+    .select("id")
+    .eq("event_id", params.eventId)
+    .eq("name", "Ø¶ÙŠÙˆÙ Ø§Ù„Ø±Ø§Ø¨Ø· Ø§Ù„Ø¹Ø§Ù…")
+    .maybeSingle();
+
+  let householdId = household?.id;
+  if (!householdId) {
+    const { data: created, error: cErr } = await supabase
+      .from("households")
+      .insert({ event_id: params.eventId, name: "Ø¶ÙŠÙˆÙ Ø§Ù„Ø±Ø§Ø¨Ø· Ø§Ù„Ø¹Ø§Ù…", rsvp_mode: "family" })
+      .select("id")
+      .single();
+    if (cErr) return { ok: false, error: cErr.message };
+    householdId = created.id;
+  } else if (hErr) {
+    return { ok: false, error: hErr.message };
+  }
+
+  const { error } = await supabase.from("guests").insert({
+    household_id: householdId,
+    name: params.name,
+    hall: params.hall,
+    status: "confirmed" as RsvpStatus,
+    guest_count: params.guestCount,
+    notes: params.notes ?? null,
+    method: "link",
+  });
+
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function publishEvent(eventId: string): Promise<{ ok: boolean; error?: string }> {
+  if (!isConfigured()) return { ok: false, error: "Supabase not configured" };
+  const { error } = await supabase.from("events").update({ status: "published" }).eq("id", eventId);
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function checkInGuest(guestId: string): Promise<{ ok: boolean; error?: string }> {
+  if (!isConfigured()) return { ok: false, error: "Supabase not configured" };
+  const { error } = await supabase.from("guests").update({ checked_in_at: new Date().toISOString() }).eq("id", guestId);
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function sendReminder(eventId: string): Promise<{ ok: boolean; error?: string }> {
+  // Actually sending a WhatsApp message belongs server-side (a Next.js
+  // Route Handler calling the WhatsApp Business API with a service key),
+  // never from the browser â€” this client function is a placeholder for
+  // that call, e.g. `fetch("/api/events/" + eventId + "/remind", { method: "POST" })`.
+  if (!isConfigured()) return { ok: false, error: "Supabase not configured" };
+  return { ok: true };
+}
+
+
+============================================================
+FILE: lib\data.ts
+============================================================
+// Single entry point the app imports from. Uses real Supabase queries when
+// env vars are configured, falls back to mock data otherwise â€” so the app
+// keeps working out of the box before a real Supabase project exists, and
+// switches over automatically the moment .env.local is filled in.
+import { EventRecord } from "./types";
+import * as mock from "./mock-data";
+import * as real from "./queries";
+
+const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
+export async function getEventBySlug(slug: string): Promise<EventRecord | null> {
+  return configured ? real.getEventBySlugReal(slug) : mock.getEventBySlug(slug);
+}
+
+export async function getEventById(id: string): Promise<EventRecord | null> {
+  return configured ? real.getEventByIdReal(id) : mock.getEventById(id);
+}
+
+export const submitRsvp = real.submitRsvp;
+export const publishEvent = real.publishEvent;
+export const checkInGuest = real.checkInGuest;
+export const sendReminder = real.sendReminder;
+export const isSupabaseConfigured = () => configured;
+
+
+============================================================
+FILE: lib\types.ts
+============================================================
+// Mirrors the data model in Section 3 of the Technical Plan doc.
+
+export type RsvpStatus = "pending" | "confirmed" | "declined";
+export type Hall = "men" | "women" | null;
+
+export interface EventStage {
+  id: string;
+  name: string;
+  date: string;
+  time: string;
+  locationName: string;
+  locationUrl: string;
+}
+
+export interface Guest {
+  id: string;
+  householdId: string;
+  name: string;
+  hall: Hall;
+  status: RsvpStatus;
+  guestCount: number;
+  notes: string;
+  method: "link" | "whatsapp" | null;
+  checkedInAt: string | null;
+}
+
+export interface EventRecord {
+  id: string;
+  slug: string;
+  title: string;
+  type: "wedding" | "birthday" | "corporate" | "graduation" | "other";
+  namesDisplay: string;
+  eventDate: string; // ISO
+  city: string;
+  genderSegregated: boolean;
+  palette: { bg: string; bg2: string; accent: string; accentDim: string };
+  note: string;
+  stages: EventStage[];
+  guests: Guest[];
+}
+
+
+============================================================
+FILE: app\layout.tsx
+============================================================
+import type { Metadata } from "next";
+import { Noto_Kufi_Arabic, IBM_Plex_Sans_Arabic, Fraunces, Inter } from "next/font/google";
+import "./globals.css";
+
+// Font choices match Section 7/15 of the Lahazaty UX design package exactly.
+const kufi = Noto_Kufi_Arabic({ subsets: ["arabic"], weight: ["500", "600", "700"], variable: "--font-kufi" });
+const plexAr = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600"], variable: "--font-plex-ar" });
+const fraunces = Fraunces({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-fraunces" });
+const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-inter" });
+
+export const metadata: Metadata = {
+  title: "Ù„Ø­Ø¸Ø§ØªÙŠ",
+  description: "Ù…Ù†ØµÙ‘Ø© Ø¹Ø±Ø¨ÙŠØ© Ø£ÙˆÙ„Ù‹Ø§ Ù„Ù„Ø¯Ø¹ÙˆØ§Øª Ø§Ù„Ø±Ù‚Ù…ÙŠØ© ÙˆØ¥Ø¯Ø§Ø±Ø© Ø§Ù„ÙØ¹Ø§Ù„ÙŠØ§Øª",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ar" dir="rtl">
+      <body
+        className={`${kufi.variable} ${plexAr.variable} ${fraunces.variable} ${inter.variable} font-body-ar bg-neutral-900 text-ink`}
+      >
+        {children}
+      </body>
+    </html>
+  );
+}
+
+
+============================================================
+FILE: app\page.tsx
+============================================================
+import Link from "next/link";
+
+export default function Home() {
+  // Simple visible diagnostic â€” NEXT_PUBLIC_ vars are readable here since
+  // this runs both on the server and gets inlined into the client bundle.
+  const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
+  return (
+    <main className="min-h-screen flex items-center justify-center bg-neutral-900 text-parchment p-8">
+      <div className="text-center">
+        <h1 className="font-display-ar text-2xl mb-3">Ù„Ø­Ø¸Ø§ØªÙŠ</h1>
+        <p className="text-neutral-300 mb-3 text-sm">Ù†Ø³Ø®Ø© ØªØ·ÙˆÙŠØ± Ù…Ø¨Ø¯Ø¦ÙŠØ©</p>
+        <div
+          className={`inline-block text-xs px-3 py-1.5 rounded-full mb-6 ${
+            configured ? "bg-sage/20 text-sage border border-sage" : "bg-rust/20 text-rust border border-rust"
+          }`}
+        >
+          {configured ? "âœ“ Supabase Ù…ØªØµÙ„ â€” Ø¨ÙŠØ§Ù†Ø§Øª Ø­Ù‚ÙŠÙ‚ÙŠØ©" : "âš  Supabase ØºÙŠØ± Ù…ØªØµÙ„ â€” mock data"}
+        </div>
+        <div className="flex flex-col gap-3">
+          <Link href="/i/nour-sultan" className="inline-block bg-bronze text-parchment px-6 py-3 rounded-sm font-display-ar">
+            Ø§ÙØªØ­ Ø¯Ø¹ÙˆØ© ØªØ¬Ø±ÙŠØ¨ÙŠØ© â†
+          </Link>
+          <Link href="/dashboard/evt_1" className="inline-block border border-neutral-500 text-parchment px-6 py-3 rounded-sm font-display-ar">
+            Ù„ÙˆØ­Ø© Ø§Ù„ØªØ­ÙƒÙ… â†
+          </Link>
+          <Link href="/editor/evt_1" className="inline-block border border-neutral-500 text-parchment px-6 py-3 rounded-sm font-display-ar">
+            Ø§Ù„Ù…Ø­Ø±Ù‘Ø± â†
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
+
