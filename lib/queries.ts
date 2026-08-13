@@ -13,8 +13,15 @@ function isConfigured() {
 
 async function fetchEvent(column: "slug" | "id", value: string): Promise<EventRecord | null> {
   const { data: event, error } = await supabase.from("events").select("*").eq(column, value).single();
-  if (error || !event) return null;
+if (error) {
+  console.error("SUPABASE EVENT ERROR:", error);
+  return null;
+}
 
+if (!event) {
+  console.error("EVENT NOT FOUND:", column, value);
+  return null;
+}
   const { data: stages } = await supabase
     .from("event_stages")
     .select("*")
