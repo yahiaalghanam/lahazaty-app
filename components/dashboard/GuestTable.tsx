@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Guest, RsvpStatus } from "@/lib/types";
+import GuestQrModal from "./GuestQrModal";
 
 const statusLabel: Record<RsvpStatus, string> = { confirmed: "مؤكَّد", pending: "معلَّق", declined: "معتذر" };
 const statusClass: Record<RsvpStatus, string> = {
@@ -10,8 +11,9 @@ const statusClass: Record<RsvpStatus, string> = {
 };
 const hallLabel = { men: "رجال", women: "نساء" } as const;
 
-export default function GuestTable({ guests, filter }: { guests: Guest[]; filter: RsvpStatus | null }) {
+export default function GuestTable({ guests, filter, eventSlug }: { guests: Guest[]; filter: RsvpStatus | null; eventSlug: string }) {
   const [query, setQuery] = useState("");
+  const [qrGuest, setQrGuest] = useState<Guest | null>(null);
 
   const rows = useMemo(
     () =>
@@ -49,7 +51,7 @@ export default function GuestTable({ guests, filter }: { guests: Guest[]; filter
         <table className="w-full text-[13.5px] border-collapse">
           <thead className="hidden md:table-header-group">
             <tr>
-              {["الضيف / الأسرة", "الحالة", "القسم", "+ضيوف", "ملاحظات"].map((h) => (
+              {["الضيف / الأسرة", "الحالة", "القسم", "+ضيوف", "ملاحظات", ""].map((h) => (
                 <th key={h} className="text-right px-3.5 py-2.5 text-[11.5px] text-neutral-700 bg-parchment-dim border-b border-neutral-300">
                   {h}
                 </th>
@@ -59,7 +61,7 @@ export default function GuestTable({ guests, filter }: { guests: Guest[]; filter
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="text-center py-10 text-neutral-700 text-[13.5px]">
+                <td colSpan={6} className="text-center py-10 text-neutral-700 text-[13.5px]">
                   لا يوجد ضيوف مطابقين — جرّب كلمة بحث أخرى
                 </td>
               </tr>
@@ -80,11 +82,18 @@ export default function GuestTable({ guests, filter }: { guests: Guest[]; filter
                 </td>
                 <td className="block md:table-cell px-0 md:px-3.5 py-0.5 md:py-2.5">{g.guestCount}</td>
                 <td className="block md:table-cell px-0 md:px-3.5 py-0.5 md:py-2.5 text-neutral-700 text-xs md:text-[13.5px]">{g.notes}</td>
+                <td className="block md:table-cell px-0 md:px-3.5 py-1 md:py-2.5">
+                  <button onClick={() => setQrGuest(g)} className="text-xs text-bronze font-semibold border border-bronze-dim rounded-sm px-2.5 py-1.5">
+                    رابط + QR
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {qrGuest && <GuestQrModal guest={qrGuest} eventSlug={eventSlug} onClose={() => setQrGuest(null)} />}
     </div>
   );
 }

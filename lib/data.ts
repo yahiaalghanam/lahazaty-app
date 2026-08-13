@@ -6,10 +6,9 @@ import { EventRecord } from "./types";
 import * as mock from "./mock-data";
 import * as real from "./queries";
 
-const configured = Boolean(
-  process.env.NEXT_PUBLIC_SUPABASE_URL &&
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);export async function getEventBySlug(slug: string): Promise<EventRecord | null> {
+const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
+export async function getEventBySlug(slug: string): Promise<EventRecord | null> {
   return configured ? real.getEventBySlugReal(slug) : mock.getEventBySlug(slug);
 }
 
@@ -22,3 +21,8 @@ export const publishEvent = real.publishEvent;
 export const checkInGuest = real.checkInGuest;
 export const sendReminder = real.sendReminder;
 export const isSupabaseConfigured = () => configured;
+
+export async function getGuestById(guestId: string) {
+  if (!configured) return null; // no personalized-link demo in mock mode
+  return real.getGuestById(guestId);
+}

@@ -69,7 +69,7 @@ export default function DashboardApp({ event }: { event: EventRecord }) {
         ))}
       </div>
 
-      {tab === "guests" && <GuestTable guests={event.guests} filter={filter} />}
+      {tab === "guests" && <GuestTable guests={event.guests} filter={filter} eventSlug={event.slug} />}
       {tab === "analytics" && <AnalyticsPanel guests={event.guests} />}
       {tab === "checkin" && <CheckinPanel guests={event.guests} onToast={showToast} />}
 

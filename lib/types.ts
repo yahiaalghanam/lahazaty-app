@@ -24,6 +24,24 @@ export interface Guest {
   checkedInAt: string | null;
 }
 
+export interface Venue {
+  hallLabel: string; // e.g. "قسم الرجال" or a single venue name for non-segregated events
+  name: string;
+  mapsUrl: string;
+}
+
+export interface ScheduleItem {
+  time: string;
+  label: string;
+}
+
+export interface MediaItem {
+  id: string;
+  caption: string;
+  colorFrom: string;
+  colorTo: string;
+}
+
 export interface EventRecord {
   id: string;
   slug: string;
@@ -37,4 +55,7 @@ export interface EventRecord {
   note: string;
   stages: EventStage[];
   guests: Guest[];
+  venues: Venue[];
+  schedule: ScheduleItem[];
+  gallery: MediaItem[];
 }

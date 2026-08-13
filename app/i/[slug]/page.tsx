@@ -4,6 +4,9 @@ import { getEventBySlug } from "@/lib/data";
 import Hero from "@/components/invitation/Hero";
 import Countdown from "@/components/invitation/Countdown";
 import StoryTimeline from "@/components/invitation/StoryTimeline";
+import Gallery from "@/components/invitation/Gallery";
+import Location from "@/components/invitation/Location";
+import Schedule from "@/components/invitation/Schedule";
 import RsvpSheet from "@/components/invitation/RsvpSheet";
 
 // This is the one piece the Technical Plan doc flags as a release gate,
@@ -38,6 +41,9 @@ export default async function InvitationPage({ params }: { params: { slug: strin
       <Hero event={event} />
       <Countdown targetIso={event.eventDate} />
       <StoryTimeline stages={event.stages} />
+      <Gallery items={event.gallery} />
+      <Location venues={event.venues} genderSegregated={event.genderSegregated} />
+      <Schedule items={event.schedule} />
 
       <footer className="px-7 pt-10 pb-32 text-center">
         <p className="text-[15px] leading-relaxed text-neutral-900 max-w-[30ch] mx-auto mb-1">

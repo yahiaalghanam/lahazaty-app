@@ -1,9 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { EventRecord } from "@/lib/types";
-import { submitRsvp, isSupabaseConfigured } from "@/lib/data";
+import { submitRsvp, getGuestById, isSupabaseConfigured } from "@/lib/data";
 
 export default function RsvpSheet({ event }: { event: EventRecord }) {
+  const searchParams = useSearchParams();
+  const guestId = searchParams.get("g");
+
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"family" | "individual">(event.genderSegregated ? "family" : "individual");
   const [hall, setHall] = useState<"men" | "women">("men");
@@ -12,6 +16,21 @@ export default function RsvpSheet({ event }: { event: EventRecord }) {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [prefillReady, setPrefillReady] = useState(!guestId);
+
+  // Arrived via a personalized link (?g=<guestId>) — pre-fill the form
+  // from the existing pre-loaded guest record instead of starting blank.
+  useEffect(() => {
+    if (!guestId) return;
+    getGuestById(guestId).then((guest) => {
+      if (guest) {
+        setName(guest.name);
+        if (guest.hall) setHall(guest.hall);
+        if (guest.guestCount) setCount(guest.guestCount);
+      }
+      setPrefillReady(true);
+    });
+  }, [guestId]);
 
   async function handleSubmit() {
     if (!isSupabaseConfigured()) {
@@ -23,6 +42,7 @@ export default function RsvpSheet({ event }: { event: EventRecord }) {
     setError(null);
     const result = await submitRsvp({
       eventId: event.id,
+      guestId: guestId ?? undefined,
       name: name || event.namesDisplay,
       hall: event.genderSegregated && mode === "family" ? hall : null,
       guestCount: count,
@@ -134,7 +154,7 @@ export default function RsvpSheet({ event }: { event: EventRecord }) {
 
                 <button
                   onClick={handleSubmit}
-                  disabled={submitting}
+                  disabled={submitting || !prefillReady}
                   className="w-full h-[50px] rounded-sm bg-bronze text-parchment font-display-ar font-semibold active:scale-[0.98] transition disabled:opacity-60"
                 >
                   {submitting ? "جارٍ الإرسال..." : "تأكيد الحضور"}

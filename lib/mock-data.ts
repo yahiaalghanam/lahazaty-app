@@ -30,6 +30,22 @@ export const mockEvent: EventRecord = {
     { id: "g6", householdId: "h6", name: "ريم فهد", hall: "women", status: "pending", guestCount: 1, notes: "—", method: null, checkedInAt: null },
     { id: "g7", householdId: "h7", name: "عائلة الدوسري", hall: "men", status: "confirmed", guestCount: 5, notes: "يحتاجون مواصلات", method: "whatsapp", checkedInAt: null },
   ],
+  venues: [
+    { hallLabel: "قسم الرجال", name: "قاعة الماسة — الطابق الأرضي", mapsUrl: "https://www.google.com/maps/search/?api=1&query=قاعة+الماسة+الرياض" },
+    { hallLabel: "قسم النساء", name: "قاعة الماسة — الطابق العلوي", mapsUrl: "https://www.google.com/maps/search/?api=1&query=قاعة+الماسة+الرياض" },
+  ],
+  schedule: [
+    { time: "٩:٠٠ م", label: "استقبال الضيوف" },
+    { time: "٩:٤٥ م", label: "دخول العروسين" },
+    { time: "١٠:٣٠ م", label: "حفل العشاء" },
+    { time: "١٢:٠٠ ص", label: "قطع الكيكة" },
+  ],
+  gallery: [
+    { id: "m1", caption: "خطوبتنا", colorFrom: "#7a4a56", colorTo: "#5B2333" },
+    { id: "m2", caption: "عائلتنا", colorFrom: "#b99457", colorTo: "#A9793C" },
+    { id: "m3", caption: "أول لقاء", colorFrom: "#6b7b64", colorTo: "#4B6455" },
+    { id: "m4", caption: "يوم العقد", colorFrom: "#8a6a4a", colorTo: "#6b3f1d" },
+  ],
 };
 
 export async function getEventBySlug(slug: string): Promise<EventRecord | null> {

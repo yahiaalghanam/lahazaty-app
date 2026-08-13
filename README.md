@@ -53,6 +53,27 @@ are set in the environment:
 `getEventByIdReal`) and real writes (`submitRsvp`, `publishEvent`,
 `checkInGuest`, `sendReminder`) against the schema in `supabase/schema.sql`.
 
+
+## Personalized guest links + QR check-in (new)
+
+The public `/i/[slug]` link is still the fallback for open RSVPs, but the
+dashboard's guest table now has a **"رابط + QR"** button per guest that
+generates a real, personalized link (`/i/[slug]?g=<guestId>`) with a real
+QR code (via the `qrcode` package). Opening that link:
+
+- pre-fills the RSVP sheet from that guest's existing record instead of
+  starting blank
+- on submit, **updates** that specific guest row instead of inserting a
+  new one into the generic "public link" bucket
+
+The check-in panel accepts that same QR content (pasted manually for now —
+see the `// TODO` in `CheckinPanel.tsx` for wiring a real camera scanner)
+and checks in that exact guest, decrementing the real confirmed headcount.
+
+This is what makes a pre-loaded guest list (the actual Reem/wedding-family
+use case from the personas doc) meaningful, rather than every RSVP landing
+in one undifferentiated bucket.
+
 ## Next steps (in order)
 
 1. Create a Supabase project, run `supabase/schema.sql` against it, fill in

@@ -22,6 +22,10 @@ create table events (
   city text,
   gender_segregated boolean not null default false,
   status text not null default 'draft' check (status in ('draft','published','archived')),
+  -- Kept as jsonb rather than dedicated tables since neither needs
+  -- relational querying on its own fields — see the note in lib/queries.ts.
+  venues jsonb not null default '[]',
+  schedule jsonb not null default '[]',
   created_at timestamptz not null default now()
 );
 

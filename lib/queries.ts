@@ -13,15 +13,8 @@ function isConfigured() {
 
 async function fetchEvent(column: "slug" | "id", value: string): Promise<EventRecord | null> {
   const { data: event, error } = await supabase.from("events").select("*").eq(column, value).single();
-if (error) {
-  console.error("SUPABASE EVENT ERROR:", error);
-  return null;
-}
+  if (error || !event) return null;
 
-if (!event) {
-  console.error("EVENT NOT FOUND:", column, value);
-  return null;
-}
   const { data: stages } = await supabase
     .from("event_stages")
     .select("*")
@@ -32,6 +25,12 @@ if (!event) {
     .from("guests")
     .select("*, households!inner(event_id)")
     .eq("households.event_id", event.id);
+
+  const { data: media } = await supabase
+    .from("media")
+    .select("*")
+    .eq("event_id", event.id)
+    .order("sort_order", { ascending: true });
 
   return {
     id: event.id,
@@ -63,8 +62,23 @@ if (!event) {
       method: g.method,
       checkedInAt: g.checked_in_at,
     })),
+    gallery: (media ?? []).map((m, i) => ({
+      id: m.id,
+      caption: "",
+      colorFrom: PLACEHOLDER_TILE_COLORS[i % PLACEHOLDER_TILE_COLORS.length][0],
+      colorTo: PLACEHOLDER_TILE_COLORS[i % PLACEHOLDER_TILE_COLORS.length][1],
+    })),
+    venues: event.venues ?? [],
+    schedule: event.schedule ?? [],
   };
 }
+
+const PLACEHOLDER_TILE_COLORS: [string, string][] = [
+  ["#7a4a56", "#5B2333"],
+  ["#b99457", "#A9793C"],
+  ["#6b7b64", "#4B6455"],
+  ["#8a6a4a", "#6b3f1d"],
+];
 
 export async function getEventBySlugReal(slug: string): Promise<EventRecord | null> {
   if (!isConfigured()) return null;
@@ -76,21 +90,55 @@ export async function getEventByIdReal(id: string): Promise<EventRecord | null> 
   return fetchEvent("id", id);
 }
 
-// Inserts a new guest under the event's default "open" household — i.e.
-// a guest who wasn't pre-listed and is RSVPing from the public link
-// directly. A future iteration should support personalized per-guest
-// links (a `?g=<guestId>` token that updates an existing row instead of
-// inserting a new one) so hosts can pre-load their known guest list —
-// that's a straightforward extension of this same function, not a
-// different architecture.
+// Looks up a single guest by id — used to pre-fill the RSVP sheet when a
+// guest arrives via a personalized link (?g=<guestId>) instead of the
+// generic public link.
+export async function getGuestById(guestId: string): Promise<Guest | null> {
+  if (!isConfigured()) return null;
+  const { data, error } = await supabase.from("guests").select("*").eq("id", guestId).maybeSingle();
+  if (error || !data) return null;
+  return {
+    id: data.id,
+    householdId: data.household_id,
+    name: data.name,
+    hall: data.hall,
+    status: data.status,
+    guestCount: data.guest_count,
+    notes: data.notes ?? "",
+    method: data.method,
+    checkedInAt: data.checked_in_at,
+  };
+}
+
+// Two paths, one function: if `guestId` is provided (the guest arrived via
+// a personalized link), update that existing pre-loaded row instead of
+// creating a new one — this is what makes the host's real guest list
+// meaningful rather than every RSVP landing in an undifferentiated bucket.
+// Falls back to the original "public link, no pre-loaded list" insert path
+// when no guestId is given.
 export async function submitRsvp(params: {
   eventId: string;
+  guestId?: string;
   name: string;
   hall: "men" | "women" | null;
   guestCount: number;
   notes?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   if (!isConfigured()) return { ok: false, error: "Supabase not configured" };
+
+  if (params.guestId) {
+    const { error } = await supabase
+      .from("guests")
+      .update({
+        status: "confirmed" as RsvpStatus,
+        hall: params.hall,
+        guest_count: params.guestCount,
+        notes: params.notes ?? null,
+        method: "link",
+      })
+      .eq("id", params.guestId);
+    return error ? { ok: false, error: error.message } : { ok: true };
+  }
 
   const { data: household, error: hErr } = await supabase
     .from("households")
